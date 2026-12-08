@@ -5,11 +5,12 @@
   "main": "electron/main.js",
   "packageManager": "bun@latest",
   "scripts": {
-    "dev": "bun run kill-port ; bun run vite & sleep 2 && electron .",
-    "kill-port": "lsof -ti :5173 | xargs -r kill -9 2>/dev/null; true",
-    "build": "bun run vite build && electron-builder",
-    "vite:dev": "bun run vite",
-    "electron:dev": "electron ."
+    "dev": "node scripts/dev.js",
+    "start": "node scripts/dev.js",
+    "vite:dev": "vite --host 127.0.0.1",
+    "electron:dev": "node scripts/dev.js",
+    "electron:only": "electron .",
+    "build": "bun run vite build && electron-builder"
   },
   "dependencies": {
     "react": "^18.2.0",

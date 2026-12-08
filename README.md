@@ -44,7 +44,7 @@ bun run vite:dev
 Terminal 2 (Electron Application):
 ```bash
 cd electron-app
-bun run electron:dev
+bun run electron:only
 ```
 
 ### 3. Building for Production
@@ -62,11 +62,12 @@ The output executables and installers will be generated in `electron-app/release
 
 Inside the `electron-app` folder, you can run:
 
-- `bun run dev` – Kills any process on port 5173, starts the Vite development server, and launches Electron.
+- `bun run dev` – Starts the Vite development server if needed, waits until it is reachable, and launches Electron. Closing Electron stops the Vite server it started.
+- `bun run start` – Alias for `bun run dev`.
 - `bun run build` – Builds the Vite production bundle and packages the app via Electron Builder.
 - `bun run vite:dev` – Starts only the Vite development server.
-- `bun run electron:dev` – Launches only the Electron application.
-- `bun run kill-port` – Frees up port 5173 if blocked.
+- `bun run electron:dev` – Convenience command with the same behavior as `bun run dev`.
+- `bun run electron:only` – Launches only Electron. Use this when Vite is already running in another terminal.
 
 ## Project Structure
 

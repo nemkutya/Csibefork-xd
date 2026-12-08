@@ -109,7 +109,7 @@ function createMainWindow(targetDisplayId = null) {
   });
 
   if (isDev) {
-    const url = 'http://localhost:5173';
+    const url = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
     log(`Loading: ${url}`);
     mainWin.loadURL(url);
   } else {

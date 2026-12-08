@@ -40,6 +40,39 @@ function loadTitle() {
 }
 function saveTitle(t) { localStorage.setItem(TITLE_KEY, t); }
 
+function ThemeToggle({ theme, onToggle, showLabel = true }) {
+  const isLight = theme === 'light';
+  return (
+    <div className="theme-control">
+      {showLabel && (
+        <span className="theme-control__label">{isLight ? 'VILÁGOS' : 'SÖTÉT'}</span>
+      )}
+      <button
+        type="button"
+        className={`theme-toggle ${isLight ? 'is-on' : ''}`}
+        role="switch"
+        aria-checked={isLight}
+        aria-label={isLight ? 'Váltás sötét módra' : 'Váltás világos módra'}
+        title={isLight ? 'Sötét mód' : 'Világos mód'}
+        onClick={onToggle}
+      >
+        <span className="theme-toggle__track" aria-hidden="true">
+          <span className="theme-toggle__thumb" />
+        </span>
+      </button>
+    </div>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  );
+}
+
 // Hash-based routing for Electron windows
 function useHashRoute() {
   const [route, setRoute] = useState(() => window.location.hash.replace('#', '') || '/');
@@ -86,6 +119,7 @@ export default function App() {
   const [audioIndicator, setAudioIndicator] = useState(null); // { mode: 'easy'|'hard', visible: boolean }
   const [answerOverlay, setAnswerOverlay] = useState(null); // { text: string, image: string, categoryName: string, label: string } | null
   const [audioPlaying, setAudioPlaying] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const audioRef = useRef(null);
   const fadeRef = useRef(null);
 
@@ -710,52 +744,102 @@ export default function App() {
     return <DevScreen />;
   }
 
+  const totalCards = cardsData.cards.length;
+  const remainingCards = cardsData.cards.filter((card) => card.enabled).length;
+  const maxRows = Math.max(
+    ...cardsData.categories.map((cat) => {
+      const tiles = Number(cat.tiles);
+      return Number.isFinite(tiles) && tiles > 0 ? tiles : cardsData.points.length;
+    }),
+    1
+  );
+  const bottomRightCard = cardsData.cards.find(
+    (card) => card.row === maxRows - 1 && card.col === cardsData.categories.length - 1
+  );
+  const activeCard = selectedCard || (bottomRightCard?.enabled ? bottomRightCard : null);
+
   return (
     <div className="app">
       <header className="app-header">
-        <h1 className="app-title">{appTitle}</h1>
-        <button
-          className="controls-btn theme-toggle"
-          onClick={toggleTheme}
-          title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-        >
-          {theme === 'light' ? '🌙 Dark' : '☀️ Light'}
-        </button>
+        <div className="brand-block">
+          <p className="app-kicker">CSIBEFORK // ISKOLAI GAMESHOW // 2026</p>
+          <h1 className="app-title">{appTitle}</h1>
+        </div>
+        <div className="header-actions">
+          <span className="header-status">{remainingCards} / {totalCards} ÉLŐ</span>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        </div>
       </header>
 
-      {/* ---- Column titles ---- */}
-      <div
-        className="column-titles"
-        style={{ gridTemplateColumns: `repeat(${cardsData.categories.length}, 1fr)` }}
-      >
-        {cardsData.categories.map((cat) => (
-          <div key={cat.id} className="column-title" title={cat.name}>
-            <span className="cat-icon">{cat.icon}</span>
-            <span className="cat-name">{cat.name}</span>
+      <main className="board">
+        {/* ---- Column titles ---- */}
+        <div
+          className="column-titles"
+          style={{ gridTemplateColumns: `repeat(${cardsData.categories.length}, minmax(0, 1fr))` }}
+        >
+          {cardsData.categories.map((cat, index) => (
+            <div key={cat.id} className="column-title" title={cat.name}>
+              <span className="cat-index">{String(index + 1).padStart(2, '0')}</span>
+              <span className="cat-icon" aria-hidden="true">{cat.icon}</span>
+              <span className="cat-name">{cat.name}</span>
+            </div>
+          ))}
+        </div>
+
+        {roundComplete && (
+          <div className="main-freeze-banner main-freeze-banner--complete" role="status" aria-live="polite">
+            <span className="main-freeze-banner__dot" />
+            A KÖR VÉGET ÉRT — INDÍTS ÚJ KÖRT A RESET GOMBBAL.
           </div>
-        ))}
-      </div>
+        )}
 
-      {roundComplete && (
-        <div className="main-freeze-banner main-freeze-banner--complete" role="status" aria-live="polite">
-          <span className="main-freeze-banner__dot" />
-          A kör véget ért! Új kör indításához használd a Reset gombot.
-        </div>
-      )}
+        {/* ---- Audio playing indicator (triggered by dev screen Play buttons) ---- */}
+        {audioIndicator?.visible && (
+          <div className={`audio-indicator ${audioIndicator.mode === 'hard' ? 'audio-indicator--hard' : 'audio-indicator--easy'}`} role="status" aria-live="polite">
+            <span className="audio-indicator__icon">♪</span>
+            <span className="audio-indicator__label">{audioIndicator.mode === 'hard' ? 'NEHÉZ' : 'KÖNNYŰ'}</span>
+            <span className="audio-indicator__bars">
+              <span className="audio-indicator__bar" />
+              <span className="audio-indicator__bar" />
+              <span className="audio-indicator__bar" />
+              <span className="audio-indicator__bar" />
+            </span>
+          </div>
+        )}
 
-      {/* ---- Audio playing indicator (triggered by dev screen Play buttons) ---- */}
-      {audioIndicator?.visible && (
-        <div className={`audio-indicator ${audioIndicator.mode === 'hard' ? 'audio-indicator--hard' : 'audio-indicator--easy'}`} role="status" aria-live="polite">
-          <span className="audio-indicator__icon">🎵</span>
-          <span className="audio-indicator__label">{audioIndicator.mode === 'hard' ? 'NEHÉZ' : 'KÖNNYŰ'}</span>
-          <span className="audio-indicator__bars">
-            <span className="audio-indicator__bar" />
-            <span className="audio-indicator__bar" />
-            <span className="audio-indicator__bar" />
-            <span className="audio-indicator__bar" />
+        <Grid
+          cards={cardsData.cards}
+          categories={cardsData.categories}
+          points={cardsData.points}
+          selectedCard={selectedCard}
+          highlightCard={activeCard}
+          onCardClick={handleCardClick}
+          onCardDoubleClick={handleCardDoubleClick}
+          onCardRightClick={handleCardRightClick}
+        />
+      </main>
+
+      <footer className="app-footer">
+        <span className="footer-brand">KacsaPNG</span>
+        <span className="footer-status" aria-live="polite">
+          <span className="footer-status__dot" />
+          {lastClicked === '—' ? 'TÁBLA KÉSZEN ÁLL' : lastClicked.toUpperCase()}
+        </span>
+        <div className="footer-actions">
+          <span className="footer-count">
+            {String(remainingCards).padStart(2, '0')} / {String(totalCards).padStart(2, '0')} KÁRTYA
           </span>
+          <button
+            type="button"
+            className="footer-settings"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Beállítások"
+            title="Beállítások"
+          >
+            <GearIcon />
+          </button>
         </div>
-      )}
+      </footer>
 
       {/* ---- Answer overlay (triggered by dev screen Reveal Answer) ---- */}
       {answerOverlay && (
@@ -775,15 +859,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-      <Grid
-        cards={cardsData.cards}
-        categories={cardsData.categories}
-        points={cardsData.points}
-        selectedCard={selectedCard}
-      />
-
-
 
       {/* ---- Fullscreen media overlay (triggered by dev screen Show buttons) ---- */}
       {showMedia && (
@@ -843,6 +918,58 @@ export default function App() {
                 style={{ display: 'none' }}
               />
             )}
+          </div>
+        </div>
+      )}
+
+      {settingsOpen && (
+        <div className="settings-overlay" onClick={() => setSettingsOpen(false)} role="presentation">
+          <div
+            className="settings-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Beállítások"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="settings-panel__header">
+              <div>
+                <p className="app-kicker">KACSAPNG // RENDSZER</p>
+                <h2>BEÁLLÍTÁSOK</h2>
+              </div>
+              <button type="button" className="settings-close" onClick={() => setSettingsOpen(false)} aria-label="Bezárás">
+                ✕
+              </button>
+            </div>
+
+            <div className="settings-panel__row">
+              <span className="settings-panel__label">MEGJELENÍTÉS</span>
+              <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            </div>
+
+            <div className="settings-panel__row">
+              <span className="settings-panel__label">AKTÍV TÁBLA</span>
+              <span className="settings-panel__value">{remainingCards} / {totalCards} KÁRTYA</span>
+            </div>
+
+            <div className="settings-panel__row">
+              <span className="settings-panel__label">UTOLSÓ KATTINTÁS</span>
+              <span className="settings-panel__value settings-panel__value--small">{lastClicked}</span>
+            </div>
+
+            <div className="settings-panel__actions">
+              <button
+                type="button"
+                className="btn-brutal"
+                onClick={() => { handleReset(); setSettingsOpen(false); }}
+              >
+                TÁBLA RESET
+              </button>
+              <button type="button" className="btn-brutal btn-brutal--ghost" onClick={() => setSettingsOpen(false)}>
+                BEZÁRÁS
+              </button>
+            </div>
+
+            <p className="settings-panel__foot">MINDENT VAGY SEMMIT! // v2.0 // KacsaPNG</p>
           </div>
         </div>
       )}

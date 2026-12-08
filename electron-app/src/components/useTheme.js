@@ -21,6 +21,10 @@ export default function useTheme() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) {
+      themeColor.setAttribute('content', theme === 'light' ? '#ffffff' : '#111111');
+    }
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch (e) { /* ignore */ }
